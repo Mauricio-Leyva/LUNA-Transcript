@@ -1,0 +1,135 @@
+---
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/newsreader';
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  active?: 'home' | 'history' | null;
+}
+
+const {
+  title = 'LUNA Transcript — Transcripción local con Whisper',
+  description = 'Transcribe audios con Whisper en tu GPU o CPU: texto con marcas de tiempo, traducción al inglés y exportación a TXT, SRT, VTT o JSON. Todo se queda en tu máquina.',
+  active = null,
+} = Astro.props;
+
+const repoUrl = 'https://github.com/Mauricio-Leyva/LUNA-Transcript';
+---
+
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0d14" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <script is:inline>
+      (() => {
+        try {
+          const stored = localStorage.getItem('luna-theme');
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (stored === 'light') {
+            document.documentElement.classList.remove('dark');
+            if (meta) meta.setAttribute('content', '#f6f4ef');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (_) {
+          /* storage blocked: keep the dark default */
+        }
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col bg-page text-ink antialiased">
+    <a
+      href="#contenido"
+      class="sr-only z-50 rounded-lg bg-panel px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+    >
+      Saltar al contenido
+    </a>
+
+    <header class="sticky top-0 z-50 border-b border-line" style="background: var(--header-bg)">
+      <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
+        <a href="/" class="flex items-center rounded-lg" aria-label="LUNA Transcript, inicio">
+          <Logo />
+        </a>
+        <nav class="flex items-center gap-1" aria-label="Principal">
+          <a href="/" class="nav-link" aria-current={active === 'home' ? 'page' : undefined}>Inicio</a>
+          <a href="/history/" class="nav-link" aria-current={active === 'history' ? 'page' : undefined}>Historial</a>
+          <a
+            href={repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-link hidden sm:inline-block"
+            aria-label="Repositorio en GitHub"
+          >
+            GitHub
+          </a>
+          <button id="theme-toggle" type="button" class="icon-btn ml-1" aria-label="Cambiar entre modo claro y oscuro" title="Cambiar tema">
+            <svg
+              class="hidden h-4 w-4 dark:block"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
+            </svg>
+            <svg
+              class="h-4 w-4 dark:hidden"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path>
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="contenido" class="relative mx-auto w-full max-w-6xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-12">
+      <slot />
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-2 px-5 py-6 text-[12px] text-ink-3 sm:flex-row sm:items-center sm:px-8">
+        <p>LUNA Transcript · Whisper local en GPU o CPU. El audio no sale de tu máquina</p>
+        <p>
+          Astro, Vue y FastAPI ·{' '}
+          <a class="text-ink-2 underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink" href={repoUrl} target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      const toggle = document.getElementById('theme-toggle');
+      toggle?.addEventListener('click', () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        try {
+          localStorage.setItem('luna-theme', dark ? 'dark' : 'light');
+        } catch (_) {
+          /* ignore */
+        }
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#0b0d14' : '#f6f4ef');
+      });
+    </script>
+  </body>
+</html>

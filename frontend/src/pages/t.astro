@@ -1,0 +1,13 @@
+---
+import Layout from '../layouts/Layout.astro';
+import TranscriptViewer from '../components/TranscriptViewer.vue';
+---
+
+<Layout
+  title="Transcripción — LUNA Transcript"
+  description="Reproduce el audio con los párrafos sincronizados, busca frases y exporta la transcripción."
+>
+  <div class="mx-auto max-w-5xl">
+    <TranscriptViewer client:load />
+  </div>
+</Layout>

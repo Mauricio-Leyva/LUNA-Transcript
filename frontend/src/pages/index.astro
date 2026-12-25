@@ -1,0 +1,158 @@
+---
+import Layout from '../layouts/Layout.astro';
+import UploadStudio from '../components/UploadStudio.vue';
+
+const BAR_COUNT = 92;
+const bars = Array.from({ length: BAR_COUNT }, (_, index) => {
+  const wave =
+    Math.sin(index * 0.52) * 0.3 + Math.sin(index * 0.19 + 1.4) * 0.34 + Math.sin(index * 1.63 + 0.4) * 0.12;
+  const envelope = Math.min(1, Math.max(0.16, 0.52 + wave));
+  const edge = Math.min(1, Math.min(index + 1, BAR_COUNT - index) / 7);
+  return Math.round(envelope * edge * 100) / 100;
+});
+const played = 39;
+const playhead = Math.round((played / BAR_COUNT) * 100);
+
+const previewSegments = [
+  {
+    time: '0:00',
+    es: 'Buenas tardes. Estamos en la sala de grabación con Marta Ruiz, que diseña paisajes sonoros.',
+    en: 'Good afternoon. We are in the recording studio with Marta Ruiz, a soundscape designer.',
+    active: false,
+  },
+  {
+    time: '0:09',
+    es: 'Empecé grabando amaneceres en el puerto con una grabadora prestada.',
+    en: 'I started out recording sunrises at the harbour with a borrowed tape recorder.',
+    active: false,
+  },
+  {
+    time: '0:16',
+    es: 'Lo que busco es que quien escuche cierre los ojos y sepa dónde está.',
+    en: 'What I look for is that whoever listens closes their eyes and knows where they are.',
+    active: true,
+  },
+];
+
+const steps = [
+  {
+    number: '01',
+    title: 'Sube tu audio',
+    text: 'Arrastra, pega o elige un archivo. Comprobamos formato, tamaño y duración antes de empezar',
+  },
+  {
+    number: '02',
+    title: 'Míralo escribirse',
+    text: 'Whisper transcribe en tu GPU o CPU y el texto aparece en pantalla mientras avanza, con su traducción al inglés',
+  },
+  {
+    number: '03',
+    title: 'Reproduce, busca y exporta',
+    text: 'Escucha el audio con los párrafos sincronizados, busca cualquier frase y descarga el resultado en TXT, SRT, VTT o JSON',
+  },
+];
+---
+
+<Layout active="home">
+  <section class="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+    <div class="animate-rise lg:col-span-6">
+      <p class="text-[13px] font-medium text-ink-2">Whisper local · GPU o CPU</p>
+      <h1 class="mt-3 font-serif text-[40px] leading-[1.06] font-normal tracking-[-0.02em] text-balance text-ink sm:text-[46px] lg:text-[48px]">
+        Tus audios, en texto, sin salir de tu máquina
+      </h1>
+      <p class="mt-5 max-w-[30rem] text-[17px] leading-[1.55] text-ink-2">
+        Transcribe audios con Whisper en tu GPU o CPU: texto con marcas de tiempo, traducción al inglés y
+        exportación a TXT, SRT, VTT o JSON
+      </p>
+      <UploadStudio client:load class="mt-8" />
+    </div>
+
+    <figure
+      class="panel animate-rise p-5 [animation-delay:80ms] sm:p-6 lg:col-span-6"
+      aria-label="Ejemplo de una transcripción bilingüe con marcas de tiempo"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p class="text-[14px] font-medium text-ink">entrevista_marta.wav</p>
+        <p class="text-[12px] text-ink-3 tabular-nums">0:23 · small · GPU</p>
+      </div>
+
+      <div class="relative mt-4">
+        <div class="flex h-12 items-center gap-[2px]" aria-hidden="true">
+          {
+            bars.map((height, index) => (
+              <span
+                class:list={['min-w-[2px] flex-1 rounded-[1px]', index < played ? 'bg-ink-2' : 'bg-raised-2']}
+                style={`height: ${Math.max(8, Math.round(height * 100))}%`}
+              ></span>
+            ))
+          }
+        </div>
+        <span class="absolute top-0 bottom-0 w-px bg-accent" style={`left: ${playhead}%`} aria-hidden="true"></span>
+        <span
+          class="absolute top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent"
+          style={`left: ${playhead}%`}
+          aria-hidden="true"
+        ></span>
+        <div class="mt-1.5 flex justify-between text-[11px] text-ink-3 tabular-nums" aria-hidden="true">
+          <span>0:00</span>
+          <span>0:08</span>
+          <span>0:15</span>
+          <span>0:23</span>
+        </div>
+      </div>
+
+      <div class="mt-4 space-y-0.5 border-t border-line pt-2">
+        {
+          previewSegments.map((segment) => (
+            <div
+              class:list={[
+                'grid grid-cols-[44px_1fr] gap-3 rounded-r-[8px] border-l-2 px-2 py-2',
+                segment.active ? 'border-accent bg-raised' : 'border-transparent',
+              ]}
+            >
+              <span
+                class:list={[
+                  'pt-0.5 text-[12px] font-medium tabular-nums',
+                  segment.active ? 'text-accent' : 'text-ink-3',
+                ]}
+              >
+                {segment.time}
+              </span>
+              <div>
+                <p class="text-[14px] leading-[1.55] text-ink">{segment.es}</p>
+                <p class="mt-1 text-[13px] leading-[1.5] text-ink-3">{segment.en}</p>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <figcaption class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line pt-3 text-[12px] text-ink-3">
+        <span class="inline-flex items-center gap-1.5">
+          <svg viewBox="0 0 24 24" class="h-4 w-4 text-ok" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5"></path>
+          </svg>
+          Traducido al inglés
+        </span>
+        <span>Exportar: TXT, SRT, VTT o JSON</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="mt-20 border-t border-line pt-12 sm:mt-24" aria-labelledby="como-funciona">
+    <h2 id="como-funciona" class="font-serif text-[28px] leading-tight font-normal tracking-[-0.01em] text-ink sm:text-[32px]">
+      Cómo funciona
+    </h2>
+    <ol class="mt-8 grid gap-8 sm:grid-cols-3 sm:gap-10">
+      {
+        steps.map((step) => (
+          <li class="border-t border-line-strong pt-4">
+            <span class="text-[13px] font-medium text-accent tabular-nums">{step.number}</span>
+            <h3 class="mt-2 text-[16px] font-medium text-ink">{step.title}</h3>
+            <p class="mt-2 text-[14px] leading-[1.55] text-ink-2">{step.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+</Layout>

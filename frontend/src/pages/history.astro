@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro';
+import HistoryList from '../components/HistoryList.vue';
+---
+
+<Layout
+  title="Historial — LUNA Transcript"
+  description="Todas tus transcripciones guardadas en local: reprodúcelas, búscalas, expórtalas o elimínalas."
+  active="history"
+>
+  <div class="mx-auto max-w-4xl">
+    <header class="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
+      <div>
+        <h1 class="font-serif text-[32px] leading-tight font-normal tracking-[-0.015em] text-ink sm:text-[36px]">
+          Historial
+        </h1>
+        <p class="mt-2 max-w-xl text-[14px] leading-[1.55] text-ink-2">
+          Todas tus transcripciones guardadas en tu servidor local. Ábrelas para reproducirlas, buscarlas o
+          exportarlas
+        </p>
+      </div>
+      <a href="/" class="btn-primary btn-sm">Nueva transcripción</a>
+    </header>
+    <HistoryList client:load />
+  </div>
+</Layout>

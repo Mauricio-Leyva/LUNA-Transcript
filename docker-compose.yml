@@ -1,0 +1,19 @@
+services:
+  luna:
+    build: .
+    image: luna-transcript:2.0.0
+    container_name: luna-transcript
+    ports:
+      - "8000:8000"
+    environment:
+      LUNA_MODEL: small          # tiny | base | small | medium | large-v3-turbo | large-v3
+      LUNA_KEEP_AUDIO: "true"    # keep audio so transcripts can be replayed from history
+      LUNA_MAX_UPLOAD_MB: "250"
+      # LUNA_ENGINE: faster-whisper
+      # LUNA_CPU_THREADS: "4"
+    volumes:
+      - luna-data:/data          # SQLite database, audio files and downloaded models
+    restart: unless-stopped
+
+volumes:
+  luna-data:
