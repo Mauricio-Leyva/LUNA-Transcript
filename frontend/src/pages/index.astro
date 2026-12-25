@@ -1,0 +1,130 @@
+---
+import Layout from '../layouts/Layout.astro';
+import UploadStudio from '../components/UploadStudio.vue';
+
+const features = ['Progreso en vivo', 'Traducción al inglés', 'SRT · VTT · TXT · JSON', '100 % local'];
+
+const steps = [
+  {
+    number: '01',
+    title: 'Sube tu audio',
+    text: 'Arrastra, pega o elige un archivo. Comprobamos formato, tamaño y duración antes de empezar.',
+    icon: 'upload',
+  },
+  {
+    number: '02',
+    title: 'Míralo escribirse',
+    text: 'Whisper transcribe en tu GPU o CPU y el texto aparece en pantalla mientras avanza, con su traducción al inglés.',
+    icon: 'wave',
+  },
+  {
+    number: '03',
+    title: 'Reproduce, busca y exporta',
+    text: 'Escucha el audio con los párrafos sincronizados, busca cualquier frase y descarga el resultado en el formato que necesites.',
+    icon: 'download',
+  },
+];
+---
+
+<Layout active="home">
+  <section class="relative mx-auto max-w-3xl text-center">
+    <svg
+      class="pointer-events-none absolute -top-10 -right-6 -z-10 hidden h-44 w-44 animate-float opacity-70 sm:block lg:-right-16 lg:h-56 lg:w-56"
+      viewBox="0 0 120 120"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="hero-moon" x1="20" y1="10" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="var(--moon-a)"></stop>
+          <stop offset="0.55" stop-color="var(--moon-b)"></stop>
+          <stop offset="1" stop-color="var(--moon-c)"></stop>
+        </linearGradient>
+        <mask id="hero-moon-cut">
+          <rect width="120" height="120" fill="#ffffff"></rect>
+          <circle cx="80" cy="42" r="32" fill="#000000"></circle>
+        </mask>
+      </defs>
+      <circle cx="58" cy="62" r="40" fill="url(#hero-moon)" mask="url(#hero-moon-cut)" opacity="0.9"></circle>
+      <circle cx="88" cy="30" r="3.4" fill="var(--moon-a)"></circle>
+      <circle cx="104" cy="56" r="1.8" fill="var(--moon-b)"></circle>
+      <circle cx="18" cy="102" r="1.6" fill="var(--moon-b)" opacity="0.8"></circle>
+    </svg>
+
+    <span class="chip chip-accent animate-fade-up">
+      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M3 12h3m12 0h3M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"></path>
+      </svg>
+      Whisper local · GPU + CPU
+    </span>
+
+    <h1 class="mt-5 animate-fade-up font-display text-4xl font-bold tracking-tight text-balance text-ink [animation-delay:60ms] sm:text-5xl lg:text-6xl">
+      De la voz al texto, <span class="text-gradient">sin fricción.</span>
+    </h1>
+    <p class="mx-auto mt-5 max-w-2xl animate-fade-up text-base leading-relaxed text-muted [animation-delay:120ms] sm:text-lg">
+      Sube un audio y míralo transcribirse en vivo, con la GPU o la CPU de tu máquina. Reproduce, revisa y exporta con
+      marcas de tiempo — con traducción al inglés incluida.
+    </p>
+    <ul class="mt-6 flex animate-fade-up flex-wrap items-center justify-center gap-2 [animation-delay:180ms]">
+      {
+        features.map((feature) => (
+          <li class="chip">
+            <svg class="h-3.5 w-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"></path>
+            </svg>
+            {feature}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <div class="mx-auto mt-8 max-w-3xl animate-fade-up [animation-delay:240ms] sm:mt-10">
+    <UploadStudio client:load />
+  </div>
+
+  <section class="mx-auto mt-16 max-w-4xl sm:mt-24" aria-labelledby="como-funciona">
+    <div class="text-center">
+      <p class="text-xs font-semibold tracking-[0.18em] text-accent-strong uppercase">Cómo funciona</p>
+      <h2 id="como-funciona" class="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        Tres pasos y listo
+      </h2>
+      <p class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">
+        Sin cuentas, sin nubes y sin copiar comandos raros. Tu audio y tus transcripciones se quedan en tu equipo.
+      </p>
+    </div>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-3">
+      {
+        steps.map((step) => (
+          <article class="card p-6">
+            <div class="flex items-center justify-between">
+              <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong">
+                {step.icon === 'upload' && (
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V4m0 0 4 4m-4-4L8 8"></path>
+                    <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+                  </svg>
+                )}
+                {step.icon === 'wave' && (
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 10v4m4-8v12m4-15v18m4-13v8m4-6v4"></path>
+                  </svg>
+                )}
+                {step.icon === 'download' && (
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 4v12m0 0 4-4m-4 4-4-4"></path>
+                    <path d="M4 20h16"></path>
+                  </svg>
+                )}
+              </div>
+              <span class="font-display text-2xl font-bold text-line-strong">{step.number}</span>
+            </div>
+            <h3 class="mt-5 font-display text-lg font-semibold text-ink">{step.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+</Layout>

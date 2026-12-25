@@ -1,0 +1,17 @@
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+data
+docs
+scripts
+.env
+*.log
+__pycache__
+*.py[cod]
+frontend/node_modules
+frontend/dist
+frontend/.astro
