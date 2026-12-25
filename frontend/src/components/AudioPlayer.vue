@@ -198,23 +198,23 @@ defineExpose({ seekTo, toggle, seekBy });
       @error="onError"
     ></audio>
 
-    <div class="flex items-center gap-1.5">
-      <button type="button" class="icon-btn h-10 w-10" aria-label="Retroceder 5 segundos" title="Retroceder 5 s (←)" @click="seekBy(-5)">
-        <SkipBack class="h-5 w-5" aria-hidden="true" />
+    <div class="flex items-center gap-1">
+      <button type="button" class="icon-btn" aria-label="Retroceder 5 segundos" title="Retroceder 5 s (←)" @click="seekBy(-5)">
+        <SkipBack aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="btn-primary h-12 w-12 rounded-full !p-0"
+        class="btn-primary !h-11 !w-11 !rounded-full !p-0"
         :aria-label="playing ? 'Pausar' : 'Reproducir'"
         :title="playing ? 'Pausar (Espacio)' : 'Reproducir (Espacio)'"
         :disabled="failed"
         @click="toggle"
       >
-        <Pause v-if="playing" class="h-5 w-5" aria-hidden="true" />
-        <Play v-else class="ml-0.5 h-5 w-5" aria-hidden="true" />
+        <Pause v-if="playing" class="!h-[18px] !w-[18px]" aria-hidden="true" />
+        <Play v-else class="ml-0.5 !h-[18px] !w-[18px]" aria-hidden="true" />
       </button>
-      <button type="button" class="icon-btn h-10 w-10" aria-label="Avanzar 5 segundos" title="Avanzar 5 s (→)" @click="seekBy(5)">
-        <SkipForward class="h-5 w-5" aria-hidden="true" />
+      <button type="button" class="icon-btn" aria-label="Avanzar 5 segundos" title="Avanzar 5 s (→)" @click="seekBy(5)">
+        <SkipForward aria-hidden="true" />
       </button>
     </div>
 
@@ -233,17 +233,17 @@ defineExpose({ seekTo, toggle, seekBy });
         @input="onSeekInput"
         @change="endScrub"
       />
-      <div class="mt-1.5 flex items-center justify-between gap-3 font-mono text-[11px] text-faint tabular-nums">
+      <div class="mt-1.5 flex items-center justify-between gap-3 text-[12px] text-ink-3 tabular-nums">
         <span>{{ formatClock(current) }}</span>
-        <span v-if="failed" class="font-sans text-danger">No se pudo cargar el audio</span>
+        <span v-if="failed" class="text-bad">No se pudo cargar el audio</span>
         <span>{{ formatClock(displayDuration) }}</span>
       </div>
     </div>
 
-    <div class="order-2 ml-auto flex items-center gap-1 sm:order-3">
+    <div class="order-2 ml-auto sm:order-3">
       <button
         type="button"
-        class="btn-ghost btn-sm h-9 min-w-12 px-2.5 font-mono"
+        class="btn-ghost btn-sm tabular-nums"
         :aria-label="`Velocidad de reproducción ${rateLabel}. Pulsa para cambiar`"
         title="Velocidad de reproducción"
         @click="cycleRate"

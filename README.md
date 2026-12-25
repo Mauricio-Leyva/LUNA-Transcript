@@ -28,16 +28,18 @@ and the audio never leaves it.
 - **History** — SQLite-backed, with filters, search, live polling of running jobs, two-step delete confirmation and orphan cleanup.
 - **Model picker** — `tiny`, `base`, `small`, `medium`, `large-v3-turbo`, `large-v3`; downloaded on first use and cached under `data/models`.
 - **Privacy by default** — binds to `127.0.0.1`, no telemetry, no external CDNs, self-hosted fonts; uploaded files are stored under a random UUID and validated by decoding them (not by extension).
-- **Modern stack** — FastAPI + SQLite backend; Astro 7 + Vue 3 islands + TypeScript + Tailwind CSS 4 frontend, served by the same process. Dark/light theme, responsive, keyboard-friendly.
+- **Modern stack** — FastAPI + SQLite backend; Astro 7 + Vue 3 islands + TypeScript + Tailwind CSS 4 frontend, served by the same process. Dark ("ink room") and light ("paper") themes, Instrument Sans + Newsreader type, one warm lamplight accent, no gradients or glow: responsive and keyboard-friendly.
 - **Ships with batteries** — `uv` + lockfile, Ruff, 70 pytest tests, Astro/TS type-check, GitHub Actions CI, multi-stage Dockerfile + Compose, Windows GPU installer script.
 
 | Processing, live | Transcript, bilingual + synced player |
 | --- | --- |
 | ![Processing](docs/screenshots/processing.png) | ![Transcript](docs/screenshots/transcript.png) |
-| **Search with highlight** | **Light theme** |
-| ![Search](docs/screenshots/search.png) | ![Light theme](docs/screenshots/light.png) |
-| **History** | **Actionable errors with engine fallback** |
-| ![History](docs/screenshots/history.png) | ![Error](docs/screenshots/error.png) |
+| **Search with highlight** | **Export menu** |
+| ![Search](docs/screenshots/search.png) | ![Export](docs/screenshots/export.png) |
+| **Light theme** | **History** |
+| ![Light theme](docs/screenshots/light.png) | ![History](docs/screenshots/history.png) |
+| **Actionable errors with engine fallback** | |
+| ![Error](docs/screenshots/error.png) | |
 
 ## Quick start
 
@@ -313,7 +315,8 @@ RX 9060 XT 16 GB through the real UI, engines and Docker image:
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
 - [Unsloth prebuilt whisper.cpp / llama.cpp](https://github.com/unslothai/whisper.cpp) for the Windows ROCm/Vulkan runtimes.
 - [FastAPI](https://fastapi.tiangolo.com/), [Astro](https://astro.build/), [Vue](https://vuejs.org/), [Tailwind CSS](https://tailwindcss.com/),
-  [Lucide](https://lucide.dev/), [Fontsource](https://fontsource.org/).
+  [Lucide](https://lucide.dev/), [Fontsource](https://fontsource.org/) (Instrument Sans, Newsreader).
+- Interface design pass: [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), CC BY 4.0.
 
 ## License
 

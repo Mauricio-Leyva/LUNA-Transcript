@@ -6,14 +6,11 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
-  Clock,
   Copy,
   Download,
-  FileText,
   Info,
   Languages,
   LoaderCircle,
-  Play,
   Plus,
   RotateCcw,
   Search,
@@ -31,7 +28,6 @@ import {
 } from '../lib/api';
 import { activeRowIndex, alignSegments, type TranscriptRow } from '../lib/align';
 import {
-  engineKindLabel,
   engineShortName,
   formatBytes,
   formatClock,
@@ -106,11 +102,58 @@ const matchSummary = computed(() => {
   return pluralize(rows.value.length, 'segmento', 'segmentos');
 });
 
+const statusText = computed(() => {
+  switch (job.value?.status) {
+    case 'done':
+      return 'Completada';
+    case 'error':
+      return 'Error';
+    case 'cancelled':
+      return 'Cancelada';
+    case 'queued':
+      return 'En cola';
+    default:
+      return 'Procesando';
+  }
+});
+
+const statusDotClass = computed(() => {
+  switch (job.value?.status) {
+    case 'done':
+      return 'bg-ok';
+    case 'error':
+      return 'bg-bad';
+    case 'cancelled':
+      return 'bg-ink-3';
+    default:
+      return 'animate-pulse bg-accent';
+  }
+});
+
+const metaItems = computed(() => {
+  const current = job.value;
+  if (!current) return [];
+  const items: string[] = [];
+  if (current.language) {
+    const probability = current.language_probability != null ? ` · ${formatPercent(current.language_probability)} de confianza` : '';
+    items.push(`${languageName(current.language)} (${current.language})${probability}`);
+  }
+  items.push(`Modelo ${modelLabel(system.value?.models, current.model)}`);
+  if (current.engine) {
+    items.push(`${engineShortName(current.engine)}${current.device ? ` · ${current.device}` : ''}`);
+  }
+  if (current.size_bytes) items.push(formatBytes(current.size_bytes));
+  if (current.status === 'done' && current.processing_seconds != null) {
+    items.push(`Procesado en ${formatDuration(current.processing_seconds)}`);
+  }
+  return items;
+});
+
 const translationNotice = computed(() => {
   const current = job.value;
   if (!current || current.status !== 'done') return null;
   if (!current.translate) return 'La traducción al inglés se desactivó para este audio.';
-  if (current.translation_state === 'skipped') return 'El audio ya está en inglés, así que la traducción al inglés se omite.';
+  if (current.translation_state === 'skipped') return 'El audio ya está en inglés, así que la traducción se omite.';
   return null;
 });
 
@@ -354,137 +397,91 @@ onBeforeUnmount(() => {
   <div class="space-y-5 sm:space-y-6">
     <!-- Top navigation -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <a href="/history/" class="btn-ghost btn-sm">
-        <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+      <a href="/history/" class="inline-flex items-center gap-1.5 rounded-[6px] text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:text-ink">
+        <ArrowLeft aria-hidden="true" />
         Historial
       </a>
-      <a href="/" class="btn-soft btn-sm">
-        <Plus class="h-4 w-4" aria-hidden="true" />
+      <a href="/" class="inline-flex items-center gap-1.5 rounded-[6px] text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:text-ink">
+        <Plus aria-hidden="true" />
         Nueva transcripción
       </a>
     </div>
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="space-y-5" aria-busy="true" aria-label="Cargando transcripción">
-      <div class="card p-6">
-        <div class="skeleton h-6 w-28"></div>
-        <div class="skeleton mt-4 h-9 w-2/3"></div>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <div class="skeleton h-6 w-24"></div>
-          <div class="skeleton h-6 w-32"></div>
-          <div class="skeleton h-6 w-28"></div>
-        </div>
+      <div class="panel p-5 sm:p-6">
+        <div class="h-3 w-40 animate-pulse rounded bg-raised-2"></div>
+        <div class="mt-4 h-7 w-2/3 animate-pulse rounded bg-raised-2"></div>
+        <div class="mt-4 h-4 w-1/2 animate-pulse rounded bg-raised-2"></div>
       </div>
-      <div class="card p-6">
-        <div class="skeleton h-12 w-full"></div>
+      <div class="panel p-5 sm:p-6">
+        <div class="h-10 w-full animate-pulse rounded bg-raised-2"></div>
         <div class="mt-6 space-y-3">
-          <div class="skeleton h-5 w-full"></div>
-          <div class="skeleton h-5 w-11/12"></div>
-          <div class="skeleton h-5 w-4/5"></div>
-          <div class="skeleton h-5 w-full"></div>
-          <div class="skeleton h-5 w-2/3"></div>
+          <div class="h-4 w-full animate-pulse rounded bg-raised-2"></div>
+          <div class="h-4 w-11/12 animate-pulse rounded bg-raised-2"></div>
+          <div class="h-4 w-4/5 animate-pulse rounded bg-raised-2"></div>
+          <div class="h-4 w-full animate-pulse rounded bg-raised-2"></div>
         </div>
       </div>
     </div>
 
     <!-- Not found / load error -->
-    <section v-else-if="notFound || loadError" class="card animate-fade-up p-8 text-center sm:p-12">
-      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/10 text-danger">
-        <CircleAlert class="h-7 w-7" aria-hidden="true" />
-      </div>
-      <h1 class="mt-4 font-display text-2xl font-bold text-ink">
+    <section v-else-if="notFound || loadError" class="panel p-6 sm:p-8">
+      <p class="flex items-center gap-2 text-[13px] font-medium text-bad">
+        <CircleAlert aria-hidden="true" />
         {{ notFound ? 'Transcripción no encontrada' : 'No se pudo cargar la transcripción' }}
-      </h1>
-      <p class="mx-auto mt-2 max-w-md text-sm text-muted">
-        {{ notFound ? 'El enlace no es válido o la transcripción fue eliminada.' : loadError }}
       </p>
-      <div class="mt-6 flex flex-wrap justify-center gap-2">
-        <button v-if="!notFound" type="button" class="btn-primary" @click="loadFromQuery">
-          <RotateCcw class="h-4 w-4" aria-hidden="true" />
+      <h1 class="mt-3 font-serif text-[28px] leading-tight font-normal tracking-[-0.01em] text-ink">
+        {{ notFound ? 'Este enlace no es válido o la transcripción fue eliminada' : 'Revisa la conexión con el servidor' }}
+      </h1>
+      <p v-if="loadError" class="mt-2 max-w-md text-[14px] leading-[1.55] text-ink-2">{{ loadError }}</p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <button v-if="!notFound" type="button" class="btn-primary btn-sm" @click="loadFromQuery">
+          <RotateCcw aria-hidden="true" />
           Reintentar
         </button>
-        <a href="/history/" class="btn-ghost">
-          <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+        <a href="/history/" :class="notFound ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'">
+          <ArrowLeft aria-hidden="true" />
           Ir al historial
         </a>
-        <a href="/" class="btn-soft">Nueva transcripción</a>
+        <a href="/" class="btn-secondary btn-sm">Nueva transcripción</a>
       </div>
     </section>
 
     <template v-else-if="job">
       <!-- Header -->
-      <section class="card relative z-40 animate-fade-up p-5 sm:p-7">
+      <section class="panel relative z-40 p-5 sm:p-6">
         <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="chip"
-                :class="
-                  job.status === 'done'
-                    ? 'border-success/30 bg-success/10 text-success'
-                    : job.status === 'error'
-                      ? 'border-danger/30 bg-danger/10 text-danger'
-                      : job.status === 'cancelled'
-                        ? 'border-line-strong bg-surface text-muted'
-                        : 'chip-accent'
-                "
-              >
-                <span
-                  class="h-1.5 w-1.5 rounded-full"
-                  :class="
-                    job.status === 'done'
-                      ? 'bg-success'
-                      : job.status === 'error'
-                        ? 'bg-danger'
-                        : job.status === 'cancelled'
-                          ? 'bg-faint'
-                          : 'animate-pulse bg-accent'
-                  "
-                ></span>
-                {{
-                  job.status === 'done'
-                    ? 'Completada'
-                    : job.status === 'error'
-                      ? 'Error'
-                      : job.status === 'cancelled'
-                        ? 'Cancelada'
-                        : job.status === 'queued'
-                          ? 'En cola'
-                          : 'Procesando'
-                }}
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
+              <span class="inline-flex items-center gap-1.5 font-medium text-ink-2">
+                <span class="dot" :class="statusDotClass"></span>
+                {{ statusText }}
               </span>
-              <span class="chip">{{ formatRelative(job.created_at) }}</span>
-              <span v-if="job.duration" class="chip">
-                <Clock class="h-3.5 w-3.5" aria-hidden="true" />
-                {{ formatDuration(job.duration) }}
-              </span>
-            </div>
-            <h1 class="mt-3 font-display text-2xl font-bold tracking-tight break-words text-ink sm:text-[1.75rem] sm:leading-tight">
+              <span aria-hidden="true">·</span>
+              <span :title="formatDateTime(job.created_at)">{{ formatRelative(job.created_at) }}</span>
+              <template v-if="job.duration">
+                <span aria-hidden="true">·</span>
+                <span class="tabular-nums">{{ formatDuration(job.duration) }}</span>
+              </template>
+            </p>
+            <h1 class="mt-2 text-[24px] leading-[1.2] font-medium tracking-[-0.01em] break-words text-ink sm:text-[28px]">
               {{ job.filename }}
             </h1>
-            <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-              <span v-if="job.language" class="chip chip-accent">
-                {{ languageName(job.language) }}
-                <span class="font-mono text-[10px] tracking-wide uppercase opacity-80">{{ job.language }}</span>
-                <span v-if="job.language_probability != null" class="opacity-80">· {{ formatPercent(job.language_probability) }}</span>
+            <p class="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] leading-[1.5] text-ink-3">
+              <span v-for="(item, index) in metaItems" :key="item" class="inline-flex max-w-full items-baseline gap-2">
+                <span v-if="index > 0" aria-hidden="true">·</span>
+                <span class="break-words">{{ item }}</span>
               </span>
-              <span v-if="job.device || job.engine" class="chip">{{ job.device || engineKindLabel(system, job.engine) }}</span>
-              <span v-if="job.engine" class="chip">{{ engineShortName(job.engine) }}</span>
-              <span class="chip">Modelo {{ modelLabel(system?.models, job.model) }}</span>
-              <span class="chip">{{ formatBytes(job.size_bytes) }}</span>
-              <span v-if="job.processing_seconds != null && job.status === 'done'" class="chip">
-                Procesado en {{ formatDuration(job.processing_seconds) }}
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-faint">{{ formatDateTime(job.created_at) }}</p>
+            </p>
           </div>
 
           <!-- Actions -->
           <div class="flex shrink-0 flex-wrap items-center gap-2">
-            <button v-if="job.status === 'done'" type="button" class="btn-ghost btn-sm" @click="copyTranscript">
-              <Check v-if="copied" class="h-4 w-4 text-success" aria-hidden="true" />
-              <Copy v-else class="h-4 w-4" aria-hidden="true" />
-              {{ copied ? '¡Copiado!' : 'Copiar' }}
+            <button v-if="job.status === 'done'" type="button" class="btn-secondary btn-sm" @click="copyTranscript">
+              <Check v-if="copied" class="text-ok" aria-hidden="true" />
+              <Copy v-else aria-hidden="true" />
+              {{ copied ? 'Copiado' : 'Copiar' }}
             </button>
 
             <div v-if="job.status === 'done'" ref="exportEl" class="relative">
@@ -495,86 +492,83 @@ onBeforeUnmount(() => {
                 aria-haspopup="menu"
                 @click="toggleExport"
               >
-                <Download class="h-4 w-4" aria-hidden="true" />
+                <Download aria-hidden="true" />
                 Exportar
-                <ChevronDown class="h-3.5 w-3.5 transition-transform duration-200" :class="exportOpen ? 'rotate-180' : ''" aria-hidden="true" />
+                <ChevronDown class="transition-transform duration-200" :class="exportOpen ? 'rotate-180' : ''" aria-hidden="true" />
               </button>
               <Transition name="pop">
                 <div
                   v-if="exportOpen"
                   ref="exportMenuEl"
-                  class="card-solid absolute top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.25rem)] p-3"
+                  class="panel-float absolute top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.25rem)] p-2"
                   :style="{ left: `${exportLeft}px` }"
                   role="menu"
                   aria-label="Exportar transcripción"
                 >
                   <template v-if="hasTranslation">
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-2 gap-1">
                       <div>
-                        <p class="px-2 pb-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Original</p>
+                        <p class="px-2 pt-1 pb-1 text-[12px] font-medium text-ink-3">Original</p>
                         <a
                           v-for="format in originalFormats"
                           :key="format"
                           :href="exportHref(format, 'original')"
-                          class="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-hover"
+                          class="flex items-center rounded-[6px] px-2 py-1.5 text-[14px] text-ink transition-colors duration-150 hover:bg-raised"
                           role="menuitem"
                           @click="closeMenus"
                         >
                           {{ format.toUpperCase() }}
-                          <span class="text-[10px] text-faint" aria-hidden="true">↓</span>
                         </a>
                       </div>
-                      <div class="border-l border-line pl-3">
-                        <p class="px-2 pb-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Traducción</p>
+                      <div class="border-l border-line pl-1">
+                        <p class="px-2 pt-1 pb-1 text-[12px] font-medium text-ink-3">Traducción</p>
                         <a
                           v-for="format in translationFormats"
                           :key="format"
                           :href="exportHref(format, 'translation')"
-                          class="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-hover"
+                          class="flex items-center rounded-[6px] px-2 py-1.5 text-[14px] text-ink transition-colors duration-150 hover:bg-raised"
                           role="menuitem"
                           @click="closeMenus"
                         >
                           {{ format.toUpperCase() }}
-                          <span class="text-[10px] text-faint" aria-hidden="true">↓</span>
                         </a>
                       </div>
                     </div>
                     <a
                       :href="exportHref('txt', 'both')"
-                      class="mt-2 flex items-center gap-2 rounded-lg border-t border-line px-2 pt-2.5 pb-1 text-xs font-medium text-muted transition-colors hover:text-ink"
+                      class="mt-1 flex items-center gap-2 rounded-[6px] px-2 py-2 text-[13px] text-ink-2 transition-colors duration-150 hover:bg-raised hover:text-ink"
                       role="menuitem"
                       @click="closeMenus"
                     >
-                      <Languages class="h-3.5 w-3.5" aria-hidden="true" />
-                      TXT bilingüe (original + traducción)
+                      <Languages aria-hidden="true" />
+                      TXT bilingüe (original y traducción)
                     </a>
                   </template>
                   <template v-else>
-                    <p class="px-2 pb-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">Transcripción</p>
+                    <p class="px-2 pt-1 pb-1 text-[12px] font-medium text-ink-3">Transcripción</p>
                     <a
                       v-for="format in originalFormats"
                       :key="format"
                       :href="exportHref(format, 'original')"
-                      class="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-surface-hover"
+                      class="flex items-center rounded-[6px] px-2 py-1.5 text-[14px] text-ink transition-colors duration-150 hover:bg-raised"
                       role="menuitem"
                       @click="closeMenus"
                     >
                       {{ format.toUpperCase() }}
-                      <span class="text-[10px] text-faint" aria-hidden="true">↓</span>
                     </a>
                   </template>
-                  <p class="mt-2 border-t border-line px-2 pt-2 text-[10px] leading-relaxed text-faint">
-                    JSON incluye ambos idiomas, metadatos y segmentos con tiempos.
+                  <p class="mt-1 border-t border-line px-2 pt-2 pb-1 text-[11px] leading-[1.45] text-ink-3">
+                    JSON incluye ambos idiomas, metadatos y segmentos con tiempos
                   </p>
                 </div>
               </Transition>
             </div>
 
             <template v-if="confirmDelete">
-              <span class="ml-1 text-xs font-semibold text-danger">¿Eliminar?</span>
+              <span class="ml-1 text-[13px] font-medium text-bad">¿Eliminar?</span>
               <button type="button" class="btn-danger btn-sm" :disabled="deleting" @click="doDelete">
-                <LoaderCircle v-if="deleting" class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                <LoaderCircle v-if="deleting" class="animate-spin" aria-hidden="true" />
+                <Trash2 v-else aria-hidden="true" />
                 Sí, eliminar
               </button>
               <button type="button" class="btn-ghost btn-sm" :disabled="deleting" @click="confirmDelete = false">No</button>
@@ -582,12 +576,12 @@ onBeforeUnmount(() => {
             <button
               v-else
               type="button"
-              class="btn-ghost btn-sm hover:border-danger/40 hover:bg-danger/10 hover:text-danger"
+              class="btn-ghost btn-sm hover:text-bad"
               :disabled="isProcessing"
               :title="isProcessing ? 'Cancela el trabajo antes de eliminarlo' : 'Eliminar transcripción y audio'"
               @click="confirmDelete = true"
             >
-              <Trash2 class="h-4 w-4" aria-hidden="true" />
+              <Trash2 aria-hidden="true" />
               Eliminar
             </button>
           </div>
@@ -595,7 +589,7 @@ onBeforeUnmount(() => {
 
         <p
           v-if="actionError"
-          class="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          class="mt-4 rounded-[10px] border border-bad/30 bg-bad/10 px-3.5 py-2.5 text-[13px] text-bad"
           role="alert"
         >
           {{ actionError }}
@@ -605,77 +599,79 @@ onBeforeUnmount(() => {
       <!-- Processing -->
       <template v-if="isProcessing">
         <JobProgress :job="job" :connection="connection" :system="system" @cancel="cancelCurrent" />
-        <p v-if="connection === 'closed'" class="text-center text-xs text-faint">
+        <p v-if="connection === 'closed'" class="text-center text-[12px] text-ink-3">
           La conexión en vivo se cerró.
-          <button type="button" class="font-medium underline underline-offset-2" @click="refresh()">Actualizar estado</button>
+          <button type="button" class="font-medium text-ink-2 underline underline-offset-2" @click="refresh()">Actualizar estado</button>
         </p>
       </template>
 
       <!-- Error -->
-      <section v-else-if="job.status === 'error'" class="card animate-fade-up p-6 text-center sm:p-8" role="alert">
-        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/10 text-danger">
-          <CircleAlert class="h-7 w-7" aria-hidden="true" />
+      <section v-else-if="job.status === 'error'" class="panel p-5 sm:p-6" role="alert">
+        <div class="flex items-start gap-3">
+          <CircleAlert class="mt-0.5 text-bad" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <h2 class="text-[16px] font-medium text-ink">La transcripción falló</h2>
+            <p class="mt-1.5 text-[14px] leading-[1.5] break-words text-ink-2">{{ job.error || 'Error desconocido' }}</p>
+            <p v-if="job.device" class="mt-1.5 text-[12px] text-ink-3">{{ job.device }} · modelo {{ job.model }}</p>
+          </div>
         </div>
-        <h2 class="mt-4 font-display text-xl font-bold text-ink">La transcripción falló</h2>
-        <p class="mx-auto mt-2 max-w-xl text-sm break-words text-muted">{{ job.error || 'Error desconocido.' }}</p>
-        <p v-if="job.device" class="mt-2 text-xs text-faint">Motor usado: {{ job.device }} · modelo {{ job.model }}</p>
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <button
             v-for="option in retryOptions"
             :key="option.id"
             type="button"
-            class="btn-primary"
+            class="btn-primary btn-sm"
             :disabled="busy"
             :title="option.hint"
             @click="retry(option.id)"
           >
-            <RotateCcw class="h-4 w-4" aria-hidden="true" />
+            <RotateCcw aria-hidden="true" />
             {{ option.label }}
           </button>
           <button
             type="button"
-            :class="retryOptions.length === 0 ? 'btn-primary' : 'btn-ghost'"
+            :class="retryOptions.length === 0 ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'"
             :disabled="busy"
             @click="retry()"
           >
-            <RotateCcw v-if="retryOptions.length === 0" class="h-4 w-4" aria-hidden="true" />
             {{ retryOptions.length === 0 ? 'Reintentar' : 'Reintentar igual' }}
           </button>
         </div>
-        <p class="mt-4 text-xs text-faint">
+        <p class="mt-3 text-[12px] leading-[1.5] text-ink-3">
           El audio sigue guardado: puedes cambiar de motor (por ejemplo, de GPU a CPU) y reintentar sin volver a subirlo.
         </p>
       </section>
 
       <!-- Cancelled -->
-      <section v-else-if="job.status === 'cancelled'" class="card animate-fade-up p-6 text-center sm:p-8">
-        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-hover text-muted">
-          <Ban class="h-7 w-7" aria-hidden="true" />
+      <section v-else-if="job.status === 'cancelled'" class="panel p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <Ban class="mt-0.5 text-ink-3" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <h2 class="text-[16px] font-medium text-ink">Transcripción cancelada</h2>
+            <p class="mt-1.5 text-[14px] leading-[1.5] text-ink-2">
+              No se guardó ningún texto parcial. Puedes reintentarla con el mismo audio sin volver a subirlo.
+            </p>
+          </div>
         </div>
-        <h2 class="mt-4 font-display text-xl font-bold text-ink">Transcripción cancelada</h2>
-        <p class="mx-auto mt-2 max-w-md text-sm text-muted">
-          No se guardó ningún texto parcial. Puedes reintentarla con el mismo audio sin volver a subirlo.
-        </p>
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <button
             v-for="option in retryOptions"
             :key="option.id"
             type="button"
-            class="btn-primary"
+            class="btn-primary btn-sm"
             :disabled="busy"
             :title="option.hint"
             @click="retry(option.id)"
           >
-            <RotateCcw class="h-4 w-4" aria-hidden="true" />
+            <RotateCcw aria-hidden="true" />
             {{ option.label }}
           </button>
           <button
             type="button"
-            :class="retryOptions.length === 0 ? 'btn-primary' : 'btn-ghost'"
+            :class="retryOptions.length === 0 ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'"
             :disabled="busy"
             @click="retry()"
           >
-            <RotateCcw v-if="retryOptions.length === 0" class="h-4 w-4" aria-hidden="true" />
             {{ retryOptions.length === 0 ? 'Reintentar' : 'Reintentar igual' }}
           </button>
         </div>
@@ -683,7 +679,7 @@ onBeforeUnmount(() => {
 
       <!-- Done -->
       <template v-else-if="job.status === 'done'">
-        <section v-if="hasAudio" class="card sticky top-[4.25rem] z-30 p-4 sm:px-5">
+        <section v-if="hasAudio" class="panel px-4 py-3 sm:sticky sm:top-[4.5rem] sm:z-30 sm:px-5">
           <AudioPlayer
             ref="playerRef"
             :src="audioUrl(job.id)"
@@ -692,126 +688,101 @@ onBeforeUnmount(() => {
             @playing="onPlaying"
           />
         </section>
-        <section v-else class="card flex items-center gap-2.5 p-4 text-sm text-muted">
-          <Info class="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-          El audio ya no está disponible para reproducción (se borró al terminar o la retención está desactivada).
+        <section v-else class="panel flex items-center gap-2.5 px-4 py-3 text-[13px] text-ink-2">
+          <Info class="text-ink-3" aria-hidden="true" />
+          El audio ya no está disponible para reproducción (se borró al terminar o la retención está desactivada)
         </section>
 
-        <div
-          v-if="translationNotice"
-          class="flex items-start gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted"
-        >
-          <Info class="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+        <div v-if="translationNotice" class="flex items-start gap-2.5 rounded-[10px] border border-line px-4 py-3 text-[13px] leading-[1.5] text-ink-2">
+          <Info class="mt-0.5 text-ink-3" aria-hidden="true" />
           <p>{{ translationNotice }}</p>
         </div>
 
-        <section class="card overflow-hidden">
-          <!-- Toolbar -->
-          <div class="flex flex-col gap-3 border-b border-line p-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div v-if="hasTranslation" class="inline-flex rounded-xl border border-line bg-panel/60 p-1" role="tablist" aria-label="Contenido a mostrar">
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="effectiveMode === 'both'"
-                  class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-                  :class="effectiveMode === 'both' ? 'bg-accent-soft text-accent-strong shadow-sm' : 'text-muted hover:text-ink'"
-                  @click="mode = 'both'"
-                >
-                  Bilingüe
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="effectiveMode === 'original'"
-                  class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-                  :class="effectiveMode === 'original' ? 'bg-accent-soft text-accent-strong shadow-sm' : 'text-muted hover:text-ink'"
-                  @click="mode = 'original'"
-                >
-                  Original
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="effectiveMode === 'translation'"
-                  class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-                  :class="effectiveMode === 'translation' ? 'bg-accent-soft text-accent-strong shadow-sm' : 'text-muted hover:text-ink'"
-                  @click="mode = 'translation'"
-                >
-                  Traducción
-                </button>
-              </div>
-              <p v-else class="text-xs font-semibold tracking-wider text-faint uppercase">Transcripción</p>
-
-              <div class="relative min-w-0 flex-1 sm:max-w-xs">
-                <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-faint" aria-hidden="true" />
-                <input
-                  v-model="query"
-                  type="search"
-                  class="field py-2 pr-8 pl-9 text-sm"
-                  placeholder="Buscar en la transcripción…"
-                  aria-label="Buscar en la transcripción"
-                />
-                <button
-                  v-if="query"
-                  type="button"
-                  class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-ink"
-                  aria-label="Limpiar búsqueda"
-                  @click="query = ''"
-                >
-                  <X class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
+        <section class="panel overflow-hidden">
+          <!-- Toolbar row 1: tabs + search -->
+          <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-line px-4 pt-1 sm:px-5">
+            <div v-if="hasTranslation" class="-mb-px flex items-center gap-1" role="tablist" aria-label="Contenido a mostrar">
+              <button type="button" role="tab" class="tab" :aria-selected="effectiveMode === 'both'" @click="mode = 'both'">Bilingüe</button>
+              <button type="button" role="tab" class="tab" :aria-selected="effectiveMode === 'original'" @click="mode = 'original'">Original</button>
+              <button type="button" role="tab" class="tab" :aria-selected="effectiveMode === 'translation'" @click="mode = 'translation'">Traducción</button>
             </div>
+            <p v-else class="py-2.5 text-[13px] font-medium text-ink-2">Transcripción</p>
 
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-              <button type="button" role="switch" :aria-checked="showTimestamps" class="flex items-center gap-2" @click="showTimestamps = !showTimestamps">
-                <span class="relative h-5 w-9 rounded-full transition-colors" :class="showTimestamps ? 'bg-accent' : 'bg-line-strong'">
-                  <span class="absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform" :class="showTimestamps ? 'translate-x-4' : ''"></span>
-                </span>
-                Marcas de tiempo
+            <div class="relative w-full pb-2 sm:w-64">
+              <Search class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+              <input
+                v-model="query"
+                type="search"
+                class="field h-9 pr-8 pl-9 text-[13px]"
+                placeholder="Buscar"
+                aria-label="Buscar en la transcripción"
+              />
+              <button
+                v-if="query"
+                type="button"
+                class="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-1 text-ink-3 transition-colors duration-150 hover:text-ink"
+                aria-label="Limpiar búsqueda"
+                @click="query = ''"
+              >
+                <X aria-hidden="true" />
               </button>
-              <button v-if="hasAudio" type="button" role="switch" :aria-checked="follow" class="flex items-center gap-2" @click="follow = !follow">
-                <span class="relative h-5 w-9 rounded-full transition-colors" :class="follow ? 'bg-accent' : 'bg-line-strong'">
-                  <span class="absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform" :class="follow ? 'translate-x-4' : ''"></span>
-                </span>
-                Seguir reproducción
-              </button>
-              <span class="ml-auto text-faint">{{ matchSummary }}</span>
             </div>
+          </div>
+
+          <!-- Toolbar row 2: view options -->
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-5">
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="showTimestamps"
+                aria-labelledby="ts-label"
+                @click="showTimestamps = !showTimestamps"
+              ></button>
+              <span id="ts-label" class="cursor-pointer text-[13px] text-ink-2" @click="showTimestamps = !showTimestamps">Marcas de tiempo</span>
+            </div>
+            <div v-if="hasAudio" class="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="follow"
+                aria-labelledby="follow-label"
+                @click="follow = !follow"
+              ></button>
+              <span id="follow-label" class="cursor-pointer text-[13px] text-ink-2" @click="follow = !follow">Seguir reproducción</span>
+            </div>
+            <span class="ml-auto text-[12px] text-ink-3 tabular-nums">{{ matchSummary }}</span>
           </div>
 
           <!-- Column headers (desktop, bilingual) -->
           <div
             v-if="effectiveMode === 'both' && hasTranslation"
-            class="hidden border-b border-line bg-panel/40 px-4 py-2 text-[10px] font-semibold tracking-wider text-faint uppercase sm:px-5 md:grid md:grid-cols-[auto_1fr] md:gap-4"
+            class="hidden border-b border-line px-4 py-2 text-[12px] text-ink-3 sm:px-5 md:grid md:gap-3"
+            :class="showTimestamps ? 'md:grid-cols-[44px_1fr]' : 'md:grid-cols-1'"
           >
-            <span v-if="showTimestamps" class="w-[4.6rem] text-center">Tiempo</span>
-            <span v-else></span>
+            <span v-if="showTimestamps" aria-hidden="true"></span>
             <span class="grid grid-cols-2 gap-6">
               <span>Original</span>
-              <span class="md:pl-5">Traducción al inglés</span>
+              <span class="pl-5">Traducción al inglés</span>
             </span>
           </div>
 
           <!-- Rows -->
           <div ref="listEl" class="relative max-h-[64vh] overflow-y-auto">
             <div v-if="filteredRows.length === 0" class="px-6 py-14 text-center">
-              <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-hover text-faint">
-                <FileText v-if="rows.length === 0" class="h-6 w-6" aria-hidden="true" />
-                <Search v-else class="h-6 w-6" aria-hidden="true" />
-              </div>
-              <p class="mt-3 text-sm font-semibold text-ink">
-                {{ rows.length === 0 ? 'No se detectó voz en este audio.' : 'Sin coincidencias para tu búsqueda.' }}
+              <p class="text-[15px] font-medium text-ink">
+                {{ rows.length === 0 ? 'No se detectó voz en este audio' : 'Sin coincidencias' }}
               </p>
-              <p class="mx-auto mt-1 max-w-sm text-xs text-faint">
+              <p class="mx-auto mt-1 max-w-sm text-[13px] leading-[1.5] text-ink-3">
                 {{
                   rows.length === 0
-                    ? 'Prueba con otro modelo (por ejemplo, Large v3 Turbo) o revisa que el audio tenga voz audible.'
-                    : 'Prueba con otras palabras o limpia la búsqueda.'
+                    ? 'Prueba con otro modelo, por ejemplo Large v3 Turbo, o revisa que el audio tenga voz audible'
+                    : 'Prueba con otras palabras o limpia la búsqueda'
                 }}
               </p>
-              <button v-if="rows.length > 0" type="button" class="btn-ghost btn-sm mt-4" @click="query = ''">
+              <button v-if="rows.length > 0" type="button" class="btn-secondary btn-sm mt-4" @click="query = ''">
                 Limpiar búsqueda
               </button>
             </div>
@@ -820,30 +791,24 @@ onBeforeUnmount(() => {
               v-for="row in filteredRows"
               :key="row.key"
               :data-row="row.key"
-              class="group border-l-2 px-4 py-3.5 transition-colors duration-200 sm:px-5"
+              class="border-l-2 px-4 py-3 transition-colors duration-150 sm:px-5"
               :class="[
                 isActive(row)
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-transparent ' + (hasAudio ? 'cursor-pointer hover:bg-surface-hover/60' : ''),
+                  ? 'border-accent bg-raised'
+                  : 'border-transparent ' + (hasAudio ? 'cursor-pointer hover:bg-raised/60' : ''),
               ]"
               @click="onRowClick(row)"
             >
-              <div class="flex items-start gap-3 sm:gap-4">
+              <div class="flex items-start gap-3">
                 <button
                   v-if="showTimestamps"
                   type="button"
-                  class="mt-0.5 inline-flex w-[4.6rem] shrink-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-1 font-mono text-[11px] tabular-nums transition-colors"
-                  :class="
-                    isActive(row)
-                      ? 'border-accent/40 bg-accent/15 text-accent-strong'
-                      : 'border-line bg-surface text-muted hover:border-accent/40 hover:text-accent-strong'
-                  "
+                  class="time-btn -mt-0.5 w-11 shrink-0 text-left"
+                  :class="isActive(row) ? '!text-accent' : ''"
                   :aria-label="`Ir a ${formatClock(row.start)}`"
                   :title="hasAudio ? `Reproducir desde ${formatClock(row.start)}` : `Empieza en ${formatClock(row.start)}`"
                   @click.stop="seekToRow(row, true)"
                 >
-                  <Play v-if="isActive(row) && isPlaying" class="h-3 w-3" aria-hidden="true" />
-                  <Clock v-else class="h-3 w-3" aria-hidden="true" />
                   {{ formatClock(row.start) }}
                 </button>
 
@@ -853,7 +818,7 @@ onBeforeUnmount(() => {
                 >
                   <!-- Original column -->
                   <div v-if="effectiveMode !== 'translation'" class="min-w-0">
-                    <p v-if="row.original" class="text-[15px] leading-relaxed break-words text-ink/95">
+                    <p v-if="row.original" class="text-[15px] leading-[1.65] break-words text-ink">
                       <template v-for="(part, partIndex) in highlightParts(row.original.text, query)" :key="partIndex">
                         <mark v-if="part.match">{{ part.text }}</mark>
                         <template v-else>{{ part.text }}</template>
@@ -864,12 +829,14 @@ onBeforeUnmount(() => {
                   <!-- Translation column -->
                   <div v-if="effectiveMode !== 'original'" class="min-w-0">
                     <template v-if="row.translation">
-                      <span class="mb-1 inline-flex items-center rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-accent-strong uppercase md:hidden">
-                        EN
-                      </span>
+                      <span class="mb-1 block text-[11px] text-ink-3 md:hidden">Inglés</span>
                       <p
-                        class="text-[15px] leading-relaxed break-words text-ink/85"
-                        :class="effectiveMode === 'both' && hasTranslation ? 'md:border-l md:border-line md:pl-5' : 'text-ink/95'"
+                        class="text-[15px] leading-[1.65] break-words"
+                        :class="
+                          effectiveMode === 'both' && hasTranslation
+                            ? 'text-ink-2 md:border-l md:border-line md:pl-5'
+                            : 'text-ink'
+                        "
                       >
                         <template v-for="(part, partIndex) in highlightParts(row.translation.text, query)" :key="partIndex">
                           <mark v-if="part.match">{{ part.text }}</mark>
@@ -884,9 +851,9 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Footer hints -->
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line px-4 py-3 text-[11px] text-faint sm:px-5">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line px-4 py-3 text-[12px] text-ink-3 sm:px-5">
             <template v-if="hasAudio">
-              <span class="flex items-center gap-1.5"><span class="kbd">Espacio</span> reproducir / pausar</span>
+              <span class="flex items-center gap-1.5"><span class="kbd">Espacio</span> reproducir o pausar</span>
               <span class="flex items-center gap-1.5"><span class="kbd">←</span><span class="kbd">→</span> ±5 s</span>
               <span>Haz clic en un párrafo o en su tiempo para escuchar desde ahí</span>
             </template>
@@ -902,12 +869,12 @@ onBeforeUnmount(() => {
 .pop-enter-active,
 .pop-leave-active {
   transition:
-    opacity 0.16s ease,
-    transform 0.16s ease;
+    opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pop-enter-from,
 .pop-leave-to {
   opacity: 0;
-  transform: translateY(-4px) scale(0.98);
+  transform: translateY(-4px);
 }
 </style>

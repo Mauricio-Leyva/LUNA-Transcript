@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
-  ArrowUpRight,
   AudioLines,
   Ban,
   CircleAlert,
   CircleCheck,
-  Clock,
   LoaderCircle,
-  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -125,7 +122,7 @@ async function doDelete(item: JobSummary): Promise<void> {
   }
 }
 
-function statusBadge(item: JobSummary): string {
+function statusText(item: JobSummary): string {
   if (item.status === 'queued') return 'En cola';
   if (item.status === 'processing') return `Procesando ${formatPercent(item.progress)}`;
   if (item.status === 'error') return 'Error';
@@ -133,18 +130,17 @@ function statusBadge(item: JobSummary): string {
   return item.segment_count != null ? pluralize(item.segment_count, 'segmento', 'segmentos') : 'Completada';
 }
 
-function statusBadgeClass(item: JobSummary): string {
-  if (isActive(item)) return 'chip chip-accent tabular-nums';
-  if (item.status === 'error') return 'chip border-danger/30 bg-danger/10 text-danger';
-  if (item.status === 'cancelled') return 'chip text-faint';
-  return 'chip';
+function statusTextClass(item: JobSummary): string {
+  if (item.status === 'error') return 'text-bad';
+  if (item.status === 'done') return 'text-ink-2';
+  return 'text-ink-3';
 }
 
-function iconWrapClass(item: JobSummary): string {
-  if (item.status === 'done') return 'bg-success/12 text-success';
-  if (item.status === 'error') return 'bg-danger/10 text-danger';
-  if (item.status === 'cancelled') return 'bg-surface-hover text-faint';
-  return 'bg-accent-soft text-accent-strong';
+function iconClass(item: JobSummary): string {
+  if (item.status === 'done') return 'text-ok';
+  if (item.status === 'error') return 'text-bad';
+  if (item.status === 'cancelled') return 'text-ink-3';
+  return 'text-ink-2';
 }
 
 onMounted(() => {
@@ -159,196 +155,190 @@ onBeforeUnmount(() => {
 <template>
   <div class="space-y-4">
     <!-- Toolbar -->
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filtrar por estado">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="-mb-px flex flex-wrap items-center gap-1 border-b border-line" role="tablist" aria-label="Filtrar por estado">
         <button
           v-for="entry in filters"
           :key="entry.key"
           type="button"
           role="tab"
+          class="tab"
           :aria-selected="filter === entry.key"
-          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
-          :class="
-            filter === entry.key
-              ? 'border-accent/40 bg-accent-soft text-accent-strong'
-              : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
-          "
           @click="filter = entry.key"
         >
           {{ entry.label }}
-          <span class="rounded-full bg-panel/70 px-1.5 py-0.5 font-mono text-[10px] text-faint">{{ entry.count }}</span>
+          <span class="ml-1.5 text-[12px] font-normal text-ink-3 tabular-nums">{{ entry.count }}</span>
         </button>
       </div>
 
       <div class="flex items-center gap-2">
         <div class="relative min-w-0 flex-1 sm:w-64">
-          <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+          <Search class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" aria-hidden="true" />
           <input
             v-model="query"
             type="search"
-            class="field py-2 pr-8 pl-9 text-sm"
-            placeholder="Buscar por nombre, idioma…"
+            class="field h-9 pr-8 pl-9 text-[13px]"
+            placeholder="Buscar"
             aria-label="Buscar transcripciones"
           />
           <button
             v-if="query"
             type="button"
-            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-ink"
+            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-1 text-ink-3 transition-colors duration-150 hover:text-ink"
             aria-label="Limpiar búsqueda"
             @click="query = ''"
           >
-            <X class="h-3.5 w-3.5" aria-hidden="true" />
+            <X aria-hidden="true" />
           </button>
         </div>
         <button
           type="button"
-          class="icon-btn border-line bg-surface"
+          class="icon-btn border border-line"
           aria-label="Actualizar historial"
           title="Actualizar"
           :disabled="loading"
           @click="load(true)"
         >
-          <RefreshCw class="h-4 w-4" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+          <RefreshCw :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
         </button>
       </div>
     </div>
 
-    <p v-if="actionError" class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger" role="alert">
+    <p v-if="actionError" class="rounded-[10px] border border-bad/30 bg-bad/10 px-4 py-2.5 text-[13px] text-bad" role="alert">
       {{ actionError }}
     </p>
 
     <!-- Loading -->
-    <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Cargando historial">
-      <div v-for="index in 4" :key="index" class="card flex items-center gap-4 p-5">
-        <div class="skeleton h-11 w-11 rounded-2xl"></div>
+    <div v-if="loading" class="panel overflow-hidden" aria-busy="true" aria-label="Cargando historial">
+      <div v-for="index in 4" :key="index" class="flex items-center gap-4 border-b border-line px-5 py-4 last:border-b-0">
+        <div class="h-4 w-4 shrink-0 animate-pulse rounded bg-raised-2"></div>
         <div class="flex-1 space-y-2">
-          <div class="skeleton h-4 w-1/2"></div>
-          <div class="skeleton h-3 w-1/3"></div>
+          <div class="h-4 w-1/2 animate-pulse rounded bg-raised-2"></div>
+          <div class="h-3 w-1/3 animate-pulse rounded bg-raised-2"></div>
         </div>
-        <div class="skeleton h-8 w-24"></div>
+        <div class="h-8 w-20 animate-pulse rounded bg-raised-2"></div>
       </div>
     </div>
 
     <!-- Error -->
-    <section v-else-if="error" class="card p-8 text-center" role="alert">
-      <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/10 text-danger">
-        <CircleAlert class="h-7 w-7" aria-hidden="true" />
-      </div>
-      <h2 class="mt-4 font-display text-xl font-bold text-ink">No se pudo cargar el historial</h2>
-      <p class="mx-auto mt-2 max-w-md text-sm text-muted">{{ error }}</p>
-      <button type="button" class="btn-primary mt-5" @click="load(true)">
-        <RefreshCw class="h-4 w-4" aria-hidden="true" />
+    <section v-else-if="error" class="panel p-6 sm:p-8" role="alert">
+      <p class="flex items-center gap-2 text-[13px] font-medium text-bad">
+        <CircleAlert aria-hidden="true" />
+        No se pudo cargar el historial
+      </p>
+      <p class="mt-2 max-w-md text-[14px] leading-[1.55] text-ink-2">{{ error }}</p>
+      <button type="button" class="btn-primary btn-sm mt-5" @click="load(true)">
+        <RefreshCw aria-hidden="true" />
         Reintentar
       </button>
     </section>
 
     <!-- Empty (no jobs at all) -->
-    <section v-else-if="items.length === 0" class="card animate-fade-up px-6 py-14 text-center sm:py-16">
-      <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong">
-        <AudioLines class="h-8 w-8" aria-hidden="true" />
-      </div>
-      <h2 class="mt-4 font-display text-xl font-bold text-ink">Aún no hay transcripciones</h2>
-      <p class="mx-auto mt-2 max-w-sm text-sm text-muted">
-        Sube tu primer audio y aparecerá aquí, listo para reproducir, buscar y exportar.
+    <section v-else-if="items.length === 0" class="panel px-6 py-14 text-center">
+      <AudioLines class="mx-auto !h-5 !w-5 text-ink-3" aria-hidden="true" />
+      <h2 class="mt-3 text-[18px] font-medium text-ink">Aún no hay transcripciones</h2>
+      <p class="mx-auto mt-1.5 max-w-sm text-[14px] leading-[1.55] text-ink-2">
+        Sube tu primer audio y aparecerá aquí, listo para reproducir, buscar y exportar
       </p>
-      <a href="/" class="btn-primary mt-6">
-        <Plus class="h-4 w-4" aria-hidden="true" />
-        Transcribir un audio
-      </a>
+      <a href="/" class="btn-primary btn-sm mt-6">Transcribir un audio</a>
     </section>
 
     <!-- Empty (filters) -->
-    <section v-else-if="filtered.length === 0" class="card px-6 py-12 text-center">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-hover text-faint">
-        <Search class="h-6 w-6" aria-hidden="true" />
-      </div>
-      <h2 class="mt-3 font-display text-lg font-bold text-ink">Sin resultados</h2>
-      <p class="mt-1 text-sm text-muted">Ninguna transcripción coincide con el filtro o la búsqueda actual.</p>
-      <button v-if="hasFilters" type="button" class="btn-ghost btn-sm mt-4" @click="clearFilters">
-        <X class="h-3.5 w-3.5" aria-hidden="true" />
+    <section v-else-if="filtered.length === 0" class="panel px-6 py-12 text-center">
+      <h2 class="text-[16px] font-medium text-ink">Sin resultados</h2>
+      <p class="mt-1.5 text-[14px] text-ink-2">Ninguna transcripción coincide con el filtro o la búsqueda actual</p>
+      <button v-if="hasFilters" type="button" class="btn-secondary btn-sm mt-4" @click="clearFilters">
         Limpiar filtros
       </button>
     </section>
 
     <!-- List -->
     <template v-else>
-      <ul class="space-y-3">
-        <li v-for="item in filtered" :key="item.id" class="animate-fade-in">
-          <div class="card flex flex-col gap-3 p-4 transition-colors duration-200 hover:border-line-strong sm:flex-row sm:items-center sm:gap-4 sm:p-5">
-            <div class="flex min-w-0 flex-1 items-center gap-3.5">
-              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" :class="iconWrapClass(item)">
-                <CircleCheck v-if="item.status === 'done'" class="h-5 w-5" aria-hidden="true" />
-                <CircleAlert v-else-if="item.status === 'error'" class="h-5 w-5" aria-hidden="true" />
-                <Ban v-else-if="item.status === 'cancelled'" class="h-5 w-5" aria-hidden="true" />
-                <LoaderCircle v-else class="h-5 w-5 animate-spin" aria-hidden="true" />
-              </div>
-              <div class="min-w-0">
-                <a
-                  :href="`/t/?id=${encodeURIComponent(item.id)}`"
-                  class="block truncate text-sm font-semibold text-ink transition-colors hover:text-accent-strong sm:text-[15px]"
-                  :title="item.filename"
-                >
-                  {{ item.filename }}
-                </a>
-                <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-faint">
-                  <span :title="formatDateTime(item.created_at)">{{ formatRelative(item.created_at) }}</span>
-                  <span v-if="item.duration" class="inline-flex items-center gap-1">
-                    <Clock class="h-3 w-3" aria-hidden="true" />
-                    {{ formatDuration(item.duration) }}
-                  </span>
-                  <span v-if="item.language" class="font-mono text-[11px] tracking-wide uppercase">
-                    {{ item.language }} · {{ languageName(item.language) }}
-                  </span>
-                  <span v-if="item.model" class="capitalize">Modelo {{ item.model }}</span>
-                  <span v-if="item.device" class="hidden md:inline">{{ item.device }}</span>
+      <div class="panel overflow-hidden">
+        <ul class="divide-y divide-line">
+          <li v-for="item in filtered" :key="item.id">
+            <div class="flex flex-col gap-3 px-4 py-4 transition-colors duration-150 hover:bg-raised/40 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+              <div class="flex min-w-0 flex-1 items-start gap-3">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center" :class="iconClass(item)">
+                  <CircleCheck v-if="item.status === 'done'" aria-hidden="true" />
+                  <CircleAlert v-else-if="item.status === 'error'" aria-hidden="true" />
+                  <Ban v-else-if="item.status === 'cancelled'" aria-hidden="true" />
+                  <LoaderCircle v-else class="animate-spin" aria-hidden="true" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <a
+                    :href="`/t/?id=${encodeURIComponent(item.id)}`"
+                    class="block truncate text-[14px] font-medium text-ink transition-colors duration-150 hover:text-accent"
+                    :title="item.filename"
+                  >
+                    {{ item.filename }}
+                  </a>
+                  <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] leading-[1.5] text-ink-3">
+                    <span :title="formatDateTime(item.created_at)">{{ formatRelative(item.created_at) }}</span>
+                    <template v-if="item.duration">
+                      <span aria-hidden="true">·</span>
+                      <span class="tabular-nums">{{ formatDuration(item.duration) }}</span>
+                    </template>
+                    <template v-if="item.language">
+                      <span aria-hidden="true">·</span>
+                      <span>{{ languageName(item.language) }} ({{ item.language }})</span>
+                    </template>
+                    <span aria-hidden="true">·</span>
+                    <span>Modelo {{ item.model }}</span>
+                    <template v-if="item.device">
+                      <span aria-hidden="true">·</span>
+                      <span>{{ item.device }}</span>
+                    </template>
+                  </p>
+                  <p v-if="item.status === 'error' && item.error" class="mt-1.5 line-clamp-2 text-[13px] leading-[1.45] break-words text-bad">
+                    {{ item.error }}
+                  </p>
                 </div>
-                <p v-if="item.status === 'error' && item.error" class="mt-1.5 line-clamp-2 text-xs break-words text-danger">
-                  {{ item.error }}
-                </p>
+              </div>
+
+              <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 pl-8 sm:pl-0">
+                <span class="mr-1 text-[12px] whitespace-nowrap tabular-nums" :class="statusTextClass(item)">
+                  {{ statusText(item) }}
+                </span>
+                <a :href="`/t/?id=${encodeURIComponent(item.id)}`" class="btn-secondary btn-sm">
+                  {{ isActive(item) ? 'Ver progreso' : 'Abrir' }}
+                </a>
+                <template v-if="confirmId === item.id">
+                  <button type="button" class="btn-danger btn-sm" :disabled="deletingId === item.id" @click="doDelete(item)">
+                    <LoaderCircle v-if="deletingId === item.id" class="animate-spin" aria-hidden="true" />
+                    <Trash2 v-else aria-hidden="true" />
+                    ¿Eliminar?
+                  </button>
+                  <button type="button" class="btn-ghost btn-sm" :disabled="deletingId === item.id" @click="confirmId = null">
+                    No
+                  </button>
+                </template>
+                <button
+                  v-else
+                  type="button"
+                  class="icon-btn icon-btn-sm hover:!text-bad"
+                  :disabled="isActive(item)"
+                  :title="isActive(item) ? 'Cancela el trabajo para poder eliminarlo' : 'Eliminar transcripción y audio'"
+                  :aria-label="`Eliminar ${item.filename}`"
+                  @click="confirmId = item.id"
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
               </div>
             </div>
+          </li>
+        </ul>
+      </div>
 
-            <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
-              <span :class="statusBadgeClass(item)">{{ statusBadge(item) }}</span>
-              <a :href="`/t/?id=${encodeURIComponent(item.id)}`" class="btn-ghost btn-sm">
-                <ArrowUpRight class="h-4 w-4" aria-hidden="true" />
-                {{ isActive(item) ? 'Ver progreso' : 'Abrir' }}
-              </a>
-              <template v-if="confirmId === item.id">
-                <button type="button" class="btn-danger btn-sm" :disabled="deletingId === item.id" @click="doDelete(item)">
-                  <LoaderCircle v-if="deletingId === item.id" class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <Trash2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
-                  ¿Eliminar?
-                </button>
-                <button type="button" class="btn-ghost btn-sm" :disabled="deletingId === item.id" @click="confirmId = null">
-                  No
-                </button>
-              </template>
-              <button
-                v-else
-                type="button"
-                class="icon-btn hover:bg-danger/10 hover:text-danger"
-                :disabled="isActive(item)"
-                :title="isActive(item) ? 'Cancela el trabajo para poder eliminarlo' : 'Eliminar transcripción y audio'"
-                :aria-label="`Eliminar ${item.filename}`"
-                @click="confirmId = item.id"
-              >
-                <Trash2 class="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </li>
-      </ul>
-
-      <div class="flex justify-center pt-2">
+      <div class="flex justify-center pt-1">
         <button
           v-if="items.length < total"
           type="button"
-          class="btn-ghost btn-sm"
+          class="btn-secondary btn-sm"
           :disabled="loadingMore"
           @click="load(false)"
         >
-          <LoaderCircle v-if="loadingMore" class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          <LoaderCircle v-if="loadingMore" class="animate-spin" aria-hidden="true" />
           Cargar más ({{ items.length }} de {{ total }})
         </button>
       </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { AudioLines, Ban, Check, LoaderCircle, Sparkles } from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import type { JobDetail, SystemInfo } from '../lib/types';
 import {
   engineKindLabel,
@@ -39,15 +39,15 @@ onBeforeUnmount(() => {
 const phaseTitle = computed(() => {
   switch (props.job.phase) {
     case 'queued':
-      return 'En cola…';
+      return 'En cola';
     case 'loading':
-      return 'Preparando el modelo…';
+      return 'Preparando el modelo';
     case 'transcribing':
-      return 'Transcribiendo…';
+      return 'Transcribiendo';
     case 'translating':
-      return 'Traduciendo al inglés…';
+      return 'Traduciendo al inglés';
     default:
-      return 'Procesando…';
+      return 'Procesando';
   }
 });
 
@@ -138,98 +138,83 @@ function onFeedScroll(): void {
 
 function stepTextClass(state: StepState): string {
   if (state === 'active') return 'text-ink';
-  if (state === 'done') return 'text-muted';
-  return 'text-faint';
-}
-
-function stepDotClass(state: StepState): string {
-  switch (state) {
-    case 'active':
-      return 'border-accent bg-accent-soft text-accent-strong';
-    case 'done':
-      return 'border-success/40 bg-success/10 text-success';
-    case 'skipped':
-      return 'border-line-strong bg-surface text-faint';
-    default:
-      return 'border-line-strong bg-surface text-faint';
-  }
+  if (state === 'done') return 'text-ink-2';
+  return 'text-ink-3';
 }
 </script>
 
 <template>
-  <section class="card overflow-hidden" aria-live="polite">
-    <div class="flex flex-col gap-4 p-5 sm:p-6">
-      <div class="flex items-start gap-4">
-        <div class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong">
-          <AudioLines class="h-6 w-6" />
-          <span class="absolute inset-0 animate-pulse-soft rounded-2xl ring-1 ring-accent/30"></span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-semibold text-ink sm:text-base" :title="job.filename">{{ job.filename }}</p>
-          <div class="mt-2 flex flex-wrap items-center gap-1.5">
-            <span class="chip chip-accent">
-              <LoaderCircle class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+  <section class="panel overflow-hidden" aria-live="polite">
+    <div class="p-5">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <p class="truncate text-[15px] font-medium text-ink" :title="job.filename">{{ job.filename }}</p>
+          <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[1.4] text-ink-2">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="dot animate-pulse bg-accent" aria-hidden="true"></span>
               {{ phaseTitle }}
             </span>
-            <span v-if="job.device || job.engine" class="chip">{{ job.device || engineKindLabel(system, job.engine) }}</span>
-            <span class="chip">Modelo {{ modelLabel(system?.models, job.model) }}</span>
-            <span v-if="languageBadge" class="chip">{{ languageBadge }}</span>
-          </div>
+            <span v-if="job.device || job.engine" class="text-ink-3">· {{ job.device || engineKindLabel(system, job.engine) }}</span>
+            <span class="text-ink-3">· {{ modelLabel(system?.models, job.model) }}</span>
+            <span v-if="languageBadge" class="text-ink-3">· {{ languageBadge }}</span>
+          </p>
         </div>
         <div class="shrink-0 text-right">
-          <p class="font-display text-3xl font-bold tracking-tight text-ink tabular-nums">{{ percent }}</p>
-          <p class="mt-0.5 text-[11px] whitespace-nowrap text-faint tabular-nums">
-            {{ elapsedText }}<template v-if="etaText"> · ≈ {{ etaText }} restantes</template>
+          <p class="text-[28px] leading-none font-medium text-ink tabular-nums">{{ percent }}</p>
+          <p class="mt-2 text-[12px] whitespace-nowrap text-ink-3 tabular-nums">
+            {{ elapsedText }}<template v-if="etaText"> · quedan ≈ {{ etaText }}</template>
           </p>
         </div>
       </div>
 
-      <div class="progress-track" role="progressbar" :aria-valuenow="Math.round(job.progress * 100)" aria-valuemin="0" aria-valuemax="100" :aria-label="phaseTitle">
-        <div v-if="!indeterminate" class="progress-bar" :style="{ width: `${Math.max(3, job.progress * 100)}%` }"></div>
+      <div
+        class="progress-track mt-4"
+        role="progressbar"
+        :aria-valuenow="Math.round(job.progress * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="phaseTitle"
+      >
+        <div v-if="!indeterminate" class="progress-fill" :style="{ width: `${Math.max(3, job.progress * 100)}%` }"></div>
         <div v-else class="progress-indeterminate"></div>
       </div>
 
-      <ol class="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+      <ol class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] leading-none">
         <template v-for="(step, index) in steps" :key="step.key">
-          <li v-if="index > 0" class="hidden h-px w-6 bg-line-strong sm:block" aria-hidden="true"></li>
-          <li class="flex items-center gap-1.5" :class="stepTextClass(step.state)">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold" :class="stepDotClass(step.state)">
-              <Check v-if="step.state === 'done'" class="h-3 w-3" aria-hidden="true" />
-              <Ban v-else-if="step.state === 'skipped'" class="h-3 w-3" aria-hidden="true" />
-              <span v-else-if="step.state === 'active'" class="h-1.5 w-1.5 animate-ping rounded-full bg-current"></span>
-              <template v-else>{{ index + 1 }}</template>
-            </span>
+          <li v-if="index > 0" class="h-px w-4 bg-line" aria-hidden="true"></li>
+          <li class="inline-flex items-center gap-1.5" :class="stepTextClass(step.state)">
+            <Check v-if="step.state === 'done'" aria-hidden="true" />
+            <span v-else-if="step.state === 'active'" class="dot bg-accent" aria-hidden="true"></span>
+            <span v-else class="h-1.5 w-1.5 rounded-full border border-line-strong" aria-hidden="true"></span>
             <span class="font-medium">
-              {{ step.label }}<span v-if="step.state === 'skipped'" class="text-faint"> · omitida</span>
+              {{ step.label }}<span v-if="step.state === 'skipped'" class="font-normal text-ink-3"> · omitida</span>
             </span>
           </li>
         </template>
       </ol>
     </div>
 
-    <div v-if="feedSegments.length > 0" class="border-t border-line bg-panel/40">
-      <div class="flex items-center justify-between gap-3 px-5 pt-3 text-[11px] font-semibold tracking-wider text-faint uppercase sm:px-6">
-        <span class="flex items-center gap-1.5"><Sparkles class="h-3.5 w-3.5 text-accent" aria-hidden="true" /> {{ feedLabel }}</span>
-        <span class="tracking-normal normal-case">{{ pluralize(feedSegments.length, 'segmento', 'segmentos') }}</span>
+    <div v-if="feedSegments.length > 0" class="border-t border-line">
+      <div class="flex items-center justify-between gap-3 px-5 pt-3 text-[12px] text-ink-3">
+        <span>{{ feedLabel }}</span>
+        <span class="tabular-nums">{{ pluralize(feedSegments.length, 'segmento', 'segmentos') }}</span>
       </div>
-      <div ref="feedEl" class="max-h-56 overflow-y-auto px-5 py-3 sm:px-6" @scroll="onFeedScroll">
+      <div ref="feedEl" class="max-h-56 overflow-y-auto px-5 pt-2 pb-4" @scroll="onFeedScroll">
         <TransitionGroup name="feed" tag="div" class="space-y-1.5">
-          <p v-for="segment in feedSegments" :key="segment.index" class="text-sm leading-relaxed text-ink/90">
-            <span class="mr-2 inline-block min-w-11 rounded-md bg-surface px-1.5 py-0.5 text-center align-middle font-mono text-[10px] text-faint">{{ formatClock(segment.start) }}</span>{{ segment.text }}
+          <p v-for="segment in feedSegments" :key="segment.index" class="grid grid-cols-[40px_1fr] gap-2 text-[14px] leading-[1.55] text-ink">
+            <span class="pt-px text-[12px] text-ink-3 tabular-nums">{{ formatClock(segment.start) }}</span>
+            <span>{{ segment.text }}</span>
           </p>
         </TransitionGroup>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 sm:px-6">
-      <p class="text-xs text-faint">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+      <p class="text-[12px] leading-[1.5] text-ink-3">
         <template v-if="connection === 'reconnecting'">Reconectando con el servidor…</template>
         <template v-else>Puedes cerrar esta pestaña: el trabajo sigue en segundo plano y quedará en el historial.</template>
       </p>
-      <button type="button" class="btn-ghost btn-sm" @click="emit('cancel')">
-        <Ban class="h-3.5 w-3.5" aria-hidden="true" />
-        Cancelar
-      </button>
+      <button type="button" class="btn-ghost btn-sm" @click="emit('cancel')">Cancelar</button>
     </div>
   </section>
 </template>
@@ -237,11 +222,11 @@ function stepDotClass(state: StepState): string {
 <style scoped>
 .feed-enter-active {
   transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
+    opacity 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .feed-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(4px);
 }
 </style>
